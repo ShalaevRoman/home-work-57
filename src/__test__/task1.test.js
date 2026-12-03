@@ -309,6 +309,34 @@ describe('Express REST API', () => {
       expect(response.text).toMatch(/Unauthorized/i)
     })
 
+    test('POST /users без сесії повинен повертати статус 401', async () => {
+      const response = await request(app).post('/users').send({ name: 'Test' })
+
+      expect(response.status).toBe(401)
+      expect(response.text).toMatch(/Unauthorized/i)
+    })
+
+    test('GET /users/:id без сесії повинен повертати статус 401', async () => {
+      const response = await request(app).get('/users/some-id')
+
+      expect(response.status).toBe(401)
+      expect(response.text).toMatch(/Unauthorized/i)
+    })
+
+    test('PUT /users/:id без сесії повинен повертати статус 401', async () => {
+      const response = await request(app).put('/users/some-id').send({ name: 'Test' })
+
+      expect(response.status).toBe(401)
+      expect(response.text).toMatch(/Unauthorized/i)
+    })
+
+    test('DELETE /users/:id без сесії повинен повертати статус 401', async () => {
+      const response = await request(app).delete('/users/some-id')
+
+      expect(response.status).toBe(401)
+      expect(response.text).toMatch(/Unauthorized/i)
+    })
+
     test('POST /auth/register повинен повертати статус 201 та дані користувача без пароля', async () => {
       const response = await request(app)
         .post('/auth/register')
@@ -426,6 +454,17 @@ describe('Express REST API', () => {
 
       expect(response.status).toBe(200)
       expect(response.body).toEqual({ theme: 'light' })
+    })
+  })
+
+  // Тестування маршруту "/data" (MongoDB Atlas)
+  describe('Data Route', () => {
+    test('GET /data повинен повертати статус 200 та масив', async () => {
+      const response = await request(app).get('/data')
+
+      expect(response.status).toBe(200)
+      expect(response.type).toMatch(/json/)
+      expect(Array.isArray(response.body)).toBe(true)
     })
   })
 

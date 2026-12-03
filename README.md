@@ -1,6 +1,6 @@
-# Express Server with Passport Auth, PUG & EJS
+# Express Server with Passport Auth, MongoDB Atlas, PUG & EJS
 
-Express сервер з MVC архітектурою, авторизацією через **Passport.js** (сесії) та шаблонізаторами **PUG** і **EJS** для рендерингу HTML сторінок.
+Express сервер з MVC архітектурою, авторизацією через **Passport.js** (сесії), інтеграцією **MongoDB Atlas** та шаблонізаторами **PUG** і **EJS** для рендерингу HTML сторінок.
 
 ## Встановлення
 
@@ -8,13 +8,27 @@ Express сервер з MVC архітектурою, авторизацією �
 npm install
 ```
 
+## Змінні середовища
+
+Створи файл `.env` в корені проекту:
+
+```
+SESSION_SECRET=your_secret_here
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>
+```
+
+| Змінна | Опис |
+|--------|------|
+| `SESSION_SECRET` | Секрет для підпису сесійних cookie |
+| `MONGODB_URI` | Рядок підключення до MongoDB Atlas |
+
 ## Запуск
 
 ```bash
 node src/server.mjs
 ```
 
-Сервер запускається на `http://localhost:3000`
+Сервер запускається на `http://localhost:3000`. При старті автоматично встановлює з'єднання з MongoDB Atlas.
 
 ## Тести
 
@@ -29,9 +43,22 @@ npm run test:watch
 npm run test:coverage
 ```
 
+## MongoDB Atlas
+
+Сервер підключається до хмарної бази даних **MongoDB Atlas** через офіційний Node.js Driver (`mongodb`).
+
+- Підключення відбувається один раз при старті сервера (`connectDb()`)
+- `getDb()` повертає об'єкт бази для виконання запитів у маршрутах
+- Маршрут `GET /data` читає всі документи з колекції `items`
+
 ## Зберігання даних
 
-Дані користувачів та статей зберігаються **в оперативній пам'яті** (Map). Після перезапуску сервера всі дані скидаються. Для поточного навчального завдання це є допустимим і не потребує підключення бази даних.
+| Дані | Сховище |
+|------|---------|
+| Облікові записи (auth) | `Map` в пам'яті (`authUsers`) |
+| Користувачі CRUD | `Map` в пам'яті |
+| Статті | `Map` в пам'яті |
+| Колекція `items` | MongoDB Atlas |
 
 ## Шаблонізатори
 
@@ -62,6 +89,12 @@ npm run test:coverage
 |-------|-----|------|
 | GET | `/protected` | Захищений маршрут — потребує активної сесії → `{ message, user }` |
 
+### Data (MongoDB Atlas)
+
+| Метод | URL | Опис |
+|-------|-----|------|
+| GET | `/data` | Повертає всі документи з колекції `items` у форматі JSON |
+
 ### Users (PUG шаблони, потребують сесії)
 
 | Метод | URL | Опис |
@@ -84,7 +117,7 @@ npm run test:coverage
 
 ## Авторизація
 
-Авторизація побудована на **Passport.js** з локальною стратегією (email + пароль) та сесіями через `express-session`.
+Авторизація побудована на **Passport.js** з локальною стратегією (email + пароль) та сесіями через `express-session`. Паролі хешуються за допомогою **bcryptjs**.
 
 Маршрути `/users` та `/protected` захищені — потребують активної сесії. Для доступу:
 1. Зареєструватись: `POST /auth/register` з `{ email, password }`
@@ -124,7 +157,7 @@ src/
     users.mjs
     articles.mjs
   config/
-    passport.mjs     — Passport стратегія, serializeUser, deserializeUser
+    passport.mjs     — Passport стратегія + authUsers Map
   middlewares/
     auth.mjs         — перевірка Passport сесії (isAuthenticated)
     validation.mjs
@@ -133,8 +166,10 @@ src/
     logger.mjs
   routes/
     index.mjs        — кореневі маршрути + тема + /protected
-    auth.mjs         — реєстрація, логін, логаут (Passport)
+    auth.mjs         — реєстрація, логін, логаут (Passport + bcrypt)
     users.mjs
     articles.mjs
+    data.mjs         — GET /data, читає з MongoDB Atlas
+  db.mjs             — підключення до MongoDB Atlas (connectDb, getDb)
   server.mjs
 ```

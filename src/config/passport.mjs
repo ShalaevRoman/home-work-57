@@ -1,18 +1,20 @@
 import passport from 'passport'
 import { Strategy as LocalStrategy } from 'passport-local'
-import { randomUUID } from 'crypto'
+import bcrypt from 'bcryptjs'
 
-export const users = new Map()
+export const authUsers = new Map()
 
 passport.use(
-  new LocalStrategy({ usernameField: 'email' }, (email, password, done) => {
-    const user = [...users.values()].find(
-      (u) => u.email === email && u.password === password
-    )
-    if (!user) {
-      return done(null, false, { message: 'Invalid credentials' })
+  new LocalStrategy({ usernameField: 'email' }, async (email, password, done) => {
+    try {
+      const user = [...authUsers.values()].find((u) => u.email === email)
+      if (!user) return done(null, false, { message: 'Invalid credentials' })
+      const isMatch = await bcrypt.compare(password, user.password)
+      if (!isMatch) return done(null, false, { message: 'Invalid credentials' })
+      return done(null, user)
+    } catch (err) {
+      return done(err)
     }
-    return done(null, user)
   })
 )
 
@@ -21,7 +23,7 @@ passport.serializeUser((user, done) => {
 })
 
 passport.deserializeUser((id, done) => {
-  const user = users.get(id)
+  const user = authUsers.get(id)
   done(null, user || false)
 })
 

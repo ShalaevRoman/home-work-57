@@ -9,6 +9,8 @@ import indexRouter from './routes/index.mjs'
 import usersRouter from './routes/users.mjs'
 import articlesRouter from './routes/articles.mjs'
 import authRouter from './routes/auth.mjs'
+import dataRouter from './routes/data.mjs'
+import { connectDb } from './db.mjs'
 import { notFoundHandler, errorHandler } from './middlewares/errorHandler.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -35,10 +37,12 @@ app.use('/', indexRouter)
 app.use('/auth', authRouter)
 app.use('/users', usersRouter)
 app.use('/articles', articlesRouter)
+app.use('/data', dataRouter)
 
 app.use(notFoundHandler)
 app.use(errorHandler)
 
+await connectDb()
 const server = app.listen(3000)
 
 export { app, server }
