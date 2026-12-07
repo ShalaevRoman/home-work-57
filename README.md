@@ -1,175 +1,203 @@
-# Express Server with Passport Auth, MongoDB Atlas, PUG & EJS
+# home-work-57
 
-Express сервер з MVC архітектурою, авторизацією через **Passport.js** (сесії), інтеграцією **MongoDB Atlas** та шаблонізаторами **PUG** і **EJS** для рендерингу HTML сторінок.
+Express сервер з MVC архітектурою, сесійною авторизацією через Passport.js та інтеграцією MongoDB Atlas.
 
-## Встановлення
+## Технології
 
-```bash
-npm install
-```
-
-## Змінні середовища
-
-Створи файл `.env` в корені проекту:
-
-```
-SESSION_SECRET=your_secret_here
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>
-```
-
-| Змінна | Опис |
-|--------|------|
-| `SESSION_SECRET` | Секрет для підпису сесійних cookie |
-| `MONGODB_URI` | Рядок підключення до MongoDB Atlas |
+- Node.js + Express.js (ESM)
+- Passport.js + express-session — авторизація через сесію в httpOnly cookie
+- bcryptjs — хешування паролів
+- MongoDB Atlas (mongodb@6) — зберігання даних `/data`
+- Pug — шаблони для `/users`
+- EJS — шаблони для `/articles`
+- Vitest + Supertest — 60 тестів
 
 ## Запуск
 
 ```bash
+npm install
+# створити .env з SESSION_SECRET та MONGODB_URI
 node src/server.mjs
 ```
 
-Сервер запускається на `http://localhost:3000`. При старті автоматично встановлює з'єднання з MongoDB Atlas.
-
-## Тести
-
-```bash
-# Запустити всі тести
-npm test
-
-# Запустити тести у watch режимі
-npm run test:watch
-
-# Згенерувати звіт про покриття
-npm run test:coverage
-```
-
-## MongoDB Atlas
-
-Сервер підключається до хмарної бази даних **MongoDB Atlas** через офіційний Node.js Driver (`mongodb`).
-
-- Підключення відбувається один раз при старті сервера (`connectDb()`)
-- `getDb()` повертає об'єкт бази для виконання запитів у маршрутах
-- Маршрут `GET /data` читає всі документи з колекції `items`
-
-## Зберігання даних
-
-| Дані | Сховище |
-|------|---------|
-| Облікові записи (auth) | `Map` в пам'яті (`authUsers`) |
-| Користувачі CRUD | `Map` в пам'яті |
-| Статті | `Map` в пам'яті |
-| Колекція `items` | MongoDB Atlas |
-
-## Шаблонізатори
-
-- **PUG** — використовується для маршрутів `/users` та `/users/:userId`
-- **EJS** — використовується для маршрутів `/articles` та `/articles/:articleId`
+---
 
 ## Маршрути
 
-### Root
+### Загальні
 
-| Метод | URL | Опис |
-|-------|-----|------|
-| GET | `/` | Повертає текст `Get root route` |
-| POST | `/theme` | Зберегти тему оформлення в cookie `{ theme: string }` |
-| GET | `/theme` | Отримати поточну тему з cookie |
+| Метод | Шлях | Опис |
+|-------|------|------|
+| GET | `/` | Головна сторінка |
+| POST | `/theme` | Зберегти тему оформлення в cookie |
+| GET | `/theme` | Отримати поточну тему |
 
-### Auth (Passport авторизація)
+### Авторизація `/auth`
 
-| Метод | URL | Опис |
-|-------|-----|------|
-| POST | `/auth/register` | Реєстрація `{ email: string, password: string }` → `{ id, email }` |
-| POST | `/auth/login` | Вхід `{ email: string, password: string }` → сесія в httpOnly cookie |
-| POST | `/auth/logout` | Вихід — знищує сесію |
+| Метод | Шлях | Опис |
+|-------|------|------|
+| POST | `/auth/register` | Реєстрація нового користувача |
+| POST | `/auth/login` | Вхід (Passport Local Strategy → сесія) |
+| POST | `/auth/logout` | Вихід, знищення сесії |
 
-### Protected
+**POST /auth/register**
+```json
+// Запит
+{ "email": "user@example.com", "password": "secret" }
 
-| Метод | URL | Опис |
-|-------|-----|------|
-| GET | `/protected` | Захищений маршрут — потребує активної сесії → `{ message, user }` |
+// Відповідь 201
+{ "id": "uuid", "email": "user@example.com" }
 
-### Data (MongoDB Atlas)
+// Відповідь 409 — email вже існує
+```
 
-| Метод | URL | Опис |
-|-------|-----|------|
-| GET | `/data` | Повертає всі документи з колекції `items` у форматі JSON |
+**POST /auth/login**
+```json
+// Запит
+{ "email": "user@example.com", "password": "secret" }
 
-### Users (PUG шаблони, потребують сесії)
+// Відповідь 200
+{ "id": "uuid", "email": "user@example.com" }
 
-| Метод | URL | Опис |
-|-------|-----|------|
-| GET | `/users` | HTML сторінка зі списком всіх користувачів |
-| POST | `/users` | Створити нового користувача `{ name: string }` |
-| GET | `/users/:userId` | HTML сторінка з деталями користувача |
-| PUT | `/users/:userId` | Оновити користувача `{ name: string }` |
-| DELETE | `/users/:userId` | Видалити користувача |
+// Відповідь 401 — невірні дані
+```
 
-### Articles (EJS шаблони)
+### Захищені маршрути (потребують активної сесії)
 
-| Метод | URL | Опис |
-|-------|-----|------|
-| GET | `/articles` | HTML сторінка зі списком всіх статей |
-| POST | `/articles` | Створити нову статтю `{ title: string }` |
-| GET | `/articles/:articleId` | HTML сторінка з деталями статті |
-| PUT | `/articles/:articleId` | Оновити статтю `{ title: string }` |
-| DELETE | `/articles/:articleId` | Видалити статтю |
+| Метод | Шлях | Опис |
+|-------|------|------|
+| GET | `/protected` | Дані авторизованого користувача |
+| GET | `/users` | Список користувачів (HTML) |
+| POST | `/users` | Створити користувача |
+| GET | `/users/:id` | Сторінка користувача (HTML) |
+| PUT | `/users/:id` | Оновити користувача |
+| DELETE | `/users/:id` | Видалити користувача |
 
-## Авторизація
+### Статті `/articles` (публічні)
 
-Авторизація побудована на **Passport.js** з локальною стратегією (email + пароль) та сесіями через `express-session`. Паролі хешуються за допомогою **bcryptjs**.
+| Метод | Шлях | Опис |
+|-------|------|------|
+| GET | `/articles` | Список статей (HTML) |
+| POST | `/articles` | Створити статтю |
+| GET | `/articles/:id` | Стаття (HTML) |
+| PUT | `/articles/:id` | Оновити статтю |
+| DELETE | `/articles/:id` | Видалити статтю |
 
-Маршрути `/users` та `/protected` захищені — потребують активної сесії. Для доступу:
-1. Зареєструватись: `POST /auth/register` з `{ email, password }`
-2. Увійти: `POST /auth/login` з `{ email, password }`
+---
 
-Сесія зберігається автоматично в `httpOnly` cookie і передається при кожному запиті. Для виходу: `POST /auth/logout`.
+### MongoDB Atlas `/data`
 
-## Коди відповідей
+Всі маршрути працюють з колекцією `items` у MongoDB Atlas.
 
-| Код | Опис |
-|-----|------|
-| `200` | Успішний GET або PUT |
-| `201` | Успішний POST (ресурс створено) |
-| `204` | Успішний DELETE (без тіла відповіді) |
-| `400` | Bad Request — відсутнє або порожнє обов'язкове поле |
-| `401` | Unauthorized — відсутня або невалідна сесія |
-| `404` | Not Found — ресурс не існує |
-| `409` | Conflict — користувач вже існує |
-| `500` | Internal Server Error — непередбачена помилка |
+#### GET /data — знайти всі документи
 
-## Структура проекту
+Опційна проекція через query-параметр `fields` (через кому).
 
 ```
-src/
-  views/
-    users.pug        — HTML сторінка зі списком користувачів (PUG)
-    user.pug         — HTML сторінка з деталями користувача (PUG)
-    articles.ejs     — HTML сторінка зі списком статей (EJS)
-    article.ejs      — HTML сторінка з деталями статті (EJS)
-  public/
-    style.css        — CSS стилі
-    favicon.ico      — іконка сайту
-  controllers/
-    usersController.mjs
-    articlesController.mjs
-  models/
-    users.mjs
-    articles.mjs
-  config/
-    passport.mjs     — Passport стратегія + authUsers Map
-  middlewares/
-    auth.mjs         — перевірка Passport сесії (isAuthenticated)
-    validation.mjs
-    accessControl.mjs
-    errorHandler.mjs
-    logger.mjs
-  routes/
-    index.mjs        — кореневі маршрути + тема + /protected
-    auth.mjs         — реєстрація, логін, логаут (Passport + bcrypt)
-    users.mjs
-    articles.mjs
-    data.mjs         — GET /data, читає з MongoDB Atlas
-  db.mjs             — підключення до MongoDB Atlas (connectDb, getDb)
-  server.mjs
+GET /data
+GET /data?fields=name,price
+```
+
+```json
+// Відповідь 200
+[
+  { "_id": "64abc...", "name": "Item 1", "price": 10 },
+  { "_id": "64def...", "name": "Item 2", "price": 20 }
+]
+```
+
+#### POST /data — insertOne
+
+```json
+// Запит
+{ "name": "New Item", "price": 99, "status": "active" }
+
+// Відповідь 201
+{ "_id": "64abc...", "name": "New Item", "price": 99, "status": "active" }
+
+// Відповідь 400 — порожнє тіло
+```
+
+#### POST /data/many — insertMany
+
+```json
+// Запит (масив документів)
+[
+  { "name": "Item A", "price": 10 },
+  { "name": "Item B", "price": 20 }
+]
+
+// Відповідь 201
+{ "insertedCount": 2, "insertedIds": { "0": "64abc...", "1": "64def..." } }
+
+// Відповідь 400 — тіло не є масивом або порожній масив
+```
+
+#### PUT /data/:id — updateOne
+
+Оновлює **тільки вказані поля** (`$set`) документа за MongoDB `_id`.
+
+```json
+// Запит
+PUT /data/64abc123def456789012
+{ "price": 150 }
+
+// Відповідь 200
+{ "_id": "64abc123def456789012", "price": 150 }
+
+// Відповідь 404 — документ не знайдено
+// Відповідь 400 — невалідний ID або порожнє тіло
+```
+
+#### PUT /data/many — updateMany
+
+Оновлює всі документи що відповідають фільтру.
+
+```json
+// Запит
+{ "filter": { "status": "old" }, "update": { "status": "archived" } }
+
+// Відповідь 200
+{ "modifiedCount": 3 }
+
+// Відповідь 400 — відсутній filter або update
+```
+
+#### PUT /data/:id/replace — replaceOne
+
+**Повністю замінює** документ (на відміну від updateOne, який змінює тільки вказані поля).
+
+```json
+// Запит
+PUT /data/64abc123def456789012
+{ "name": "Replaced Item", "price": 0 }
+
+// Відповідь 200
+{ "_id": "64abc123def456789012", "name": "Replaced Item", "price": 0 }
+
+// Відповідь 404 — документ не знайдено
+```
+
+#### DELETE /data/:id — deleteOne
+
+```
+DELETE /data/64abc123def456789012
+
+// Відповідь 204 — видалено успішно (без тіла)
+// Відповідь 404 — документ не знайдено
+// Відповідь 400 — невалідний ID
+```
+
+#### DELETE /data/many — deleteMany
+
+Видаляє всі документи що відповідають фільтру.
+
+```json
+// Запит
+{ "filter": { "status": "inactive" } }
+
+// Відповідь 200
+{ "deletedCount": 5 }
+
+// Відповідь 400 — відсутній filter
 ```

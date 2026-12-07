@@ -454,13 +454,135 @@ describe('Express REST API', () => {
     })
   })
 
-  // Тестування маршруту "/data" (MongoDB Atlas)
+  // Тестування маршрутів "/data" (MongoDB Atlas)
   describe('Data Route', () => {
+    let insertedId
+
     test('GET /data повинен повертати статус 200 та масив', async () => {
       const response = await request(app).get('/data')
 
       expect(response.status).toBe(200)
       expect(response.type).toMatch(/json/)
+      expect(Array.isArray(response.body)).toBe(true)
+    })
+
+    test('POST /data повинен створити документ і повернути 201', async () => {
+      const response = await request(app)
+        .post('/data')
+        .send({ name: 'Test Item', price: 42 })
+
+      expect(response.status).toBe(201)
+      expect(response.body).toHaveProperty('_id')
+      expect(response.body).toHaveProperty('name', 'Test Item')
+      expect(response.body).toHaveProperty('price', 42)
+
+      insertedId = response.body._id
+    })
+
+    test('POST /data повинен повертати 400 при порожньому тілі', async () => {
+      const response = await request(app).post('/data').send({})
+      expect(response.status).toBe(400)
+    })
+
+    test('POST /data/many повинен створити кілька документів і повернути 201', async () => {
+      const response = await request(app)
+        .post('/data/many')
+        .send([{ name: 'Item A' }, { name: 'Item B' }])
+
+      expect(response.status).toBe(201)
+      expect(response.body).toHaveProperty('insertedCount', 2)
+    })
+
+    test('POST /data/many повинен повертати 400 якщо тіло не масив', async () => {
+      const response = await request(app).post('/data/many').send({ name: 'x' })
+      expect(response.status).toBe(400)
+    })
+
+    test('PUT /data/:id повинен оновити документ і повернути 200', async () => {
+      const response = await request(app)
+        .put(`/data/${insertedId}`)
+        .send({ price: 99 })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toHaveProperty('price', 99)
+    })
+
+    test('PUT /data/:id повинен повертати 404 для неіснуючого документа', async () => {
+      const fakeId = '000000000000000000000000'
+      const response = await request(app).put(`/data/${fakeId}`).send({ price: 1 })
+      expect(response.status).toBe(404)
+    })
+
+    test('PUT /data/:id повинен повертати 400 для невалідного ID', async () => {
+      const response = await request(app).put('/data/invalid-id').send({ price: 1 })
+      expect(response.status).toBe(400)
+    })
+
+    test('PUT /data/many повинен оновити кілька документів і повернути 200', async () => {
+      const response = await request(app)
+        .put('/data/many')
+        .send({ filter: { name: 'Item A' }, update: { name: 'Item A Updated' } })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toHaveProperty('modifiedCount')
+    })
+
+    test('PUT /data/many повинен повертати 400 без filter або update', async () => {
+      const response = await request(app).put('/data/many').send({ filter: {} })
+      expect(response.status).toBe(400)
+    })
+
+    test('PUT /data/:id/replace повинен замінити документ і повернути 200', async () => {
+      const response = await request(app)
+        .put(`/data/${insertedId}/replace`)
+        .send({ name: 'Replaced Item', price: 0 })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toHaveProperty('name', 'Replaced Item')
+    })
+
+    test('PUT /data/:id/replace повинен повертати 404 для неіснуючого документа', async () => {
+      const fakeId = '000000000000000000000000'
+      const response = await request(app)
+        .put(`/data/${fakeId}/replace`)
+        .send({ name: 'x' })
+      expect(response.status).toBe(404)
+    })
+
+    test('DELETE /data/:id повинен видалити документ і повернути 204', async () => {
+      const response = await request(app).delete(`/data/${insertedId}`)
+      expect(response.status).toBe(204)
+    })
+
+    test('DELETE /data/:id повинен повертати 404 для вже видаленого документа', async () => {
+      const response = await request(app).delete(`/data/${insertedId}`)
+      expect(response.status).toBe(404)
+    })
+
+    test('DELETE /data/:id повинен повертати 400 для невалідного ID', async () => {
+      const response = await request(app).delete('/data/invalid-id')
+      expect(response.status).toBe(400)
+    })
+
+    test('DELETE /data/many повинен видалити документи і повернути кількість', async () => {
+      const response = await request(app)
+        .delete('/data/many')
+        .send({ filter: { name: 'Item B' } })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toHaveProperty('deletedCount')
+    })
+
+    test('DELETE /data/many повинен повертати 400 без filter', async () => {
+      const response = await request(app).delete('/data/many').send({})
+      expect(response.status).toBe(400)
+    })
+
+    test('GET /data?fields= повинен повертати документи з проекцією', async () => {
+      await request(app).post('/data').send({ name: 'Projection Test', price: 10 })
+      const response = await request(app).get('/data?fields=name')
+
+      expect(response.status).toBe(200)
       expect(Array.isArray(response.body)).toBe(true)
     })
   })
