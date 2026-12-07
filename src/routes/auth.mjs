@@ -17,6 +17,9 @@ router.post('/register', async (req, res) => {
   }
   const id = randomUUID()
   const hashedPassword = await bcrypt.hash(password, 10)
+  if ([...authUsers.values()].find(u => u.email === email)) {
+    return res.status(409).send('User already exists')
+  }
   authUsers.set(id, { id, email, password: hashedPassword })
   res.status(201).json({ id, email })
 })
