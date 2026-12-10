@@ -525,6 +525,7 @@ describe('Express REST API', () => {
 
       expect(response.status).toBe(200)
       expect(response.body).toHaveProperty('modifiedCount')
+      expect(response.body.modifiedCount).toBeGreaterThanOrEqual(1)
     })
 
     test('PUT /data/many повинен повертати 400 без filter або update', async () => {
@@ -571,11 +572,50 @@ describe('Express REST API', () => {
 
       expect(response.status).toBe(200)
       expect(response.body).toHaveProperty('deletedCount')
+      expect(response.body.deletedCount).toBeGreaterThanOrEqual(1)
     })
 
     test('DELETE /data/many повинен повертати 400 без filter', async () => {
       const response = await request(app).delete('/data/many').send({})
       expect(response.status).toBe(400)
+    })
+
+    test('GET /data/cursor повинен повертати статус 200 та масив', async () => {
+      const response = await request(app).get('/data/cursor')
+
+      expect(response.status).toBe(200)
+      expect(Array.isArray(response.body)).toBe(true)
+    })
+
+    test('GET /data/cursor?limit=1 повинен повертати не більше 1 документа', async () => {
+      await request(app).post('/data').send({ name: 'Cursor Test Item' })
+      const response = await request(app).get('/data/cursor?limit=1')
+
+      expect(response.status).toBe(200)
+      expect(response.body.length).toBeLessThanOrEqual(1)
+    })
+
+    test('GET /data/cursor повинен повертати 400 для невалідного limit', async () => {
+      const response = await request(app).get('/data/cursor?limit=abc')
+      expect(response.status).toBe(400)
+    })
+
+    test('GET /data/stats повинен повертати статус 200 та поле total', async () => {
+      const response = await request(app).get('/data/stats')
+
+      expect(response.status).toBe(200)
+      expect(response.body).toHaveProperty('total')
+    })
+
+    test('GET /data/stats повинен повертати статистику цін після вставки документа', async () => {
+      await request(app).post('/data').send({ name: 'Stats Test Item', price: 50 })
+      const response = await request(app).get('/data/stats')
+
+      expect(response.status).toBe(200)
+      expect(response.body).toHaveProperty('avgPrice')
+      expect(response.body).toHaveProperty('minPrice')
+      expect(response.body).toHaveProperty('maxPrice')
+      expect(response.body.total).toBeGreaterThanOrEqual(1)
     })
 
     test('GET /data?fields= повинен повертати документи з проекцією', async () => {
@@ -584,6 +624,11 @@ describe('Express REST API', () => {
 
       expect(response.status).toBe(200)
       expect(Array.isArray(response.body)).toBe(true)
+
+      const doc = response.body.find(d => d.name === 'Projection Test')
+      expect(doc).toBeDefined()
+      expect(doc).toHaveProperty('name')
+      expect(doc).not.toHaveProperty('price')
     })
   })
 

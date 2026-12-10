@@ -9,6 +9,10 @@ function toObjectId(id) {
   return new ObjectId(id)
 }
 
+function isPlainObject(val) {
+  return val !== null && typeof val === 'object' && !Array.isArray(val)
+}
+
 // GET /data?fields=name,price — знайти всі документи з опційною проекцією
 router.get('/', async (req, res, next) => {
   try {
@@ -28,7 +32,7 @@ router.get('/', async (req, res, next) => {
 // POST /data — insertOne
 router.post('/', async (req, res, next) => {
   try {
-    if (!req.body || Object.keys(req.body).length === 0) {
+    if (!isPlainObject(req.body) || Object.keys(req.body).length === 0) {
       return res.status(400).send('Bad Request')
     }
     const result = await getDb().collection('items').insertOne(req.body)
@@ -41,7 +45,7 @@ router.post('/', async (req, res, next) => {
 // POST /data/many — insertMany (тіло: масив документів)
 router.post('/many', async (req, res, next) => {
   try {
-    if (!Array.isArray(req.body) || req.body.length === 0) {
+    if (!Array.isArray(req.body) || req.body.length === 0 || !req.body.every(isPlainObject)) {
       return res.status(400).send('Bad Request')
     }
     const result = await getDb().collection('items').insertMany(req.body)
@@ -55,7 +59,7 @@ router.post('/many', async (req, res, next) => {
 router.put('/many', async (req, res, next) => {
   try {
     const { filter, update } = req.body ?? {}
-    if (!filter || !update) return res.status(400).send('Bad Request')
+    if (!isPlainObject(filter) || !isPlainObject(update)) return res.status(400).send('Bad Request')
     const result = await getDb().collection('items').updateMany(filter, { $set: update })
     res.json({ modifiedCount: result.modifiedCount })
   } catch (err) {
@@ -67,9 +71,64 @@ router.put('/many', async (req, res, next) => {
 router.delete('/many', async (req, res, next) => {
   try {
     const { filter } = req.body ?? {}
-    if (!filter) return res.status(400).send('Bad Request')
+    if (!isPlainObject(filter)) return res.status(400).send('Bad Request')
     const result = await getDb().collection('items').deleteMany(filter)
     res.json({ deletedCount: result.deletedCount })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// GET /data/cursor?sort=field:1&limit=10&skip=0 — ітерація через курсор
+router.get('/cursor', async (req, res, next) => {
+  try {
+    const { sort, limit, skip } = req.query
+
+    const limitNum = limit !== undefined ? parseInt(limit, 10) : null
+    const skipNum = skip !== undefined ? parseInt(skip, 10) : null
+
+    if (limitNum !== null && (isNaN(limitNum) || limitNum < 0)) {
+      return res.status(400).send('Bad Request')
+    }
+    if (skipNum !== null && (isNaN(skipNum) || skipNum < 0)) {
+      return res.status(400).send('Bad Request')
+    }
+
+    let cursor = getDb().collection('items').find({})
+
+    if (sort) {
+      const [field, dir] = sort.split(':')
+      cursor = cursor.sort({ [field]: Number(dir) === -1 ? -1 : 1 })
+    }
+    if (skipNum !== null) cursor = cursor.skip(skipNum)
+    if (limitNum !== null) cursor = cursor.limit(limitNum)
+
+    const items = []
+    while (await cursor.hasNext()) {
+      const doc = await cursor.next()
+      items.push(doc)
+    }
+    res.json(items)
+  } catch (err) {
+    next(err)
+  }
+})
+
+// GET /data/stats — агрегаційна статистика по колекції items
+router.get('/stats', async (req, res, next) => {
+  try {
+    const result = await getDb().collection('items').aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          avgPrice: { $avg: '$price' },
+          minPrice: { $min: '$price' },
+          maxPrice: { $max: '$price' },
+        },
+      },
+    ]).toArray()
+    res.json(result[0] ?? { total: 0 })
   } catch (err) {
     next(err)
   }
@@ -80,7 +139,7 @@ router.put('/:id', async (req, res, next) => {
   try {
     const id = toObjectId(req.params.id)
     if (!id) return res.status(400).send('Invalid ID')
-    if (!req.body || Object.keys(req.body).length === 0) {
+    if (!isPlainObject(req.body) || Object.keys(req.body).length === 0) {
       return res.status(400).send('Bad Request')
     }
     const result = await getDb().collection('items').updateOne(
@@ -99,7 +158,7 @@ router.put('/:id/replace', async (req, res, next) => {
   try {
     const id = toObjectId(req.params.id)
     if (!id) return res.status(400).send('Invalid ID')
-    if (!req.body || Object.keys(req.body).length === 0) {
+    if (!isPlainObject(req.body) || Object.keys(req.body).length === 0) {
       return res.status(400).send('Bad Request')
     }
     const result = await getDb().collection('items').replaceOne({ _id: id }, req.body)
