@@ -9,5 +9,5 @@ export async function connectDb() {
 }
 
 export function getDb() {
-  return client.db()
+  return client.db(process.env.MONGODB_DB_NAME)
 }

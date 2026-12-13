@@ -1,6 +1,7 @@
 import app from '../app.mjs'
 import { describe, test, expect, beforeAll, afterAll, vi } from 'vitest'
 import request from 'supertest'
+import { getDb } from '../db.mjs'
 
 let testUserId
 let testArticleId
@@ -629,6 +630,47 @@ describe('Express REST API', () => {
       expect(doc).toBeDefined()
       expect(doc).toHaveProperty('name')
       expect(doc).not.toHaveProperty('price')
+    })
+
+    test('GET /data/cursor повинен повертати 400 для limit з нецілим значенням', async () => {
+      const response = await request(app).get('/data/cursor?limit=1.5')
+      expect(response.status).toBe(400)
+    })
+
+    test('GET /data/cursor повинен повертати 400 для limit з суфіксом', async () => {
+      const response = await request(app).get('/data/cursor?limit=2abc')
+      expect(response.status).toBe(400)
+    })
+
+    test('POST /data не повинен зберігати власний _id з тіла запиту', async () => {
+      const response = await request(app)
+        .post('/data')
+        .send({ _id: 'my-custom-id', name: 'Custom ID Test' })
+
+      expect(response.status).toBe(201)
+      expect(response.body._id).not.toBe('my-custom-id')
+    })
+
+    test('GET /data/stats повинен повертати конкретні розраховані значення', async () => {
+      const col = getDb().collection('items')
+      await col.deleteMany({})
+      await col.insertMany([
+        { name: 'StatsCheck A', price: 10 },
+        { name: 'StatsCheck B', price: 20 },
+        { name: 'StatsCheck C', price: 30 },
+      ])
+
+      const response = await request(app).get('/data/stats')
+
+      expect(response.status).toBe(200)
+      expect(response.body.total).toBe(3)
+      expect(response.body.avgPrice).toBe(20)
+      expect(response.body.minPrice).toBe(10)
+      expect(response.body.maxPrice).toBe(30)
+    })
+
+    afterAll(async () => {
+      await getDb().collection('items').deleteMany({})
     })
   })
 

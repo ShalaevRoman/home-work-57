@@ -13,6 +13,12 @@ function isPlainObject(val) {
   return val !== null && typeof val === 'object' && !Array.isArray(val)
 }
 
+function parseNonNegativeInt(val) {
+  if (val === undefined) return null
+  if (!/^\d+$/.test(val)) return NaN
+  return parseInt(val, 10)
+}
+
 // GET /data?fields=name,price — знайти всі документи з опційною проекцією
 router.get('/', async (req, res, next) => {
   try {
@@ -35,8 +41,9 @@ router.post('/', async (req, res, next) => {
     if (!isPlainObject(req.body) || Object.keys(req.body).length === 0) {
       return res.status(400).send('Bad Request')
     }
-    const result = await getDb().collection('items').insertOne(req.body)
-    res.status(201).json({ _id: result.insertedId, ...req.body })
+    const { _id, ...docToInsert } = req.body
+    const result = await getDb().collection('items').insertOne(docToInsert)
+    res.status(201).json({ _id: result.insertedId, ...docToInsert })
   } catch (err) {
     next(err)
   }
@@ -48,7 +55,8 @@ router.post('/many', async (req, res, next) => {
     if (!Array.isArray(req.body) || req.body.length === 0 || !req.body.every(isPlainObject)) {
       return res.status(400).send('Bad Request')
     }
-    const result = await getDb().collection('items').insertMany(req.body)
+    const docs = req.body.map(({ _id, ...rest }) => rest)
+    const result = await getDb().collection('items').insertMany(docs)
     res.status(201).json({ insertedCount: result.insertedCount, insertedIds: result.insertedIds })
   } catch (err) {
     next(err)
@@ -84,15 +92,11 @@ router.get('/cursor', async (req, res, next) => {
   try {
     const { sort, limit, skip } = req.query
 
-    const limitNum = limit !== undefined ? parseInt(limit, 10) : null
-    const skipNum = skip !== undefined ? parseInt(skip, 10) : null
+    const limitNum = parseNonNegativeInt(limit)
+    const skipNum = parseNonNegativeInt(skip)
 
-    if (limitNum !== null && (isNaN(limitNum) || limitNum < 0)) {
-      return res.status(400).send('Bad Request')
-    }
-    if (skipNum !== null && (isNaN(skipNum) || skipNum < 0)) {
-      return res.status(400).send('Bad Request')
-    }
+    if (limitNum !== null && isNaN(limitNum)) return res.status(400).send('Bad Request')
+    if (skipNum !== null && isNaN(skipNum)) return res.status(400).send('Bad Request')
 
     let cursor = getDb().collection('items').find({})
 
@@ -103,14 +107,22 @@ router.get('/cursor', async (req, res, next) => {
     if (skipNum !== null) cursor = cursor.skip(skipNum)
     if (limitNum !== null) cursor = cursor.limit(limitNum)
 
-    const items = []
-    while (await cursor.hasNext()) {
-      const doc = await cursor.next()
-      items.push(doc)
+    res.setHeader('Content-Type', 'application/json')
+    res.write('[')
+    let first = true
+    for await (const doc of cursor) {
+      if (!first) res.write(',')
+      res.write(JSON.stringify(doc))
+      first = false
     }
-    res.json(items)
+    res.write(']')
+    res.end()
   } catch (err) {
-    next(err)
+    if (res.headersSent) {
+      res.end()
+    } else {
+      next(err)
+    }
   }
 })
 

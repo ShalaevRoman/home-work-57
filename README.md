@@ -12,13 +12,43 @@ Express сервер з MVC архітектурою, сесійною авто�
 - EJS — шаблони для `/articles`
 - Vitest + Supertest — 60 тестів
 
-## Запуск
+## Запуск локально
 
 ```bash
 npm install
 # створити .env з SESSION_SECRET та MONGODB_URI
 node src/server.mjs
 ```
+
+## Запуск через Docker
+
+### Вимоги
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+
+### Розгортання
+
+```bash
+docker-compose up --build
+```
+
+Додаток буде доступний на http://localhost:3000
+
+MongoDB запуститься автоматично як окремий контейнер. Дані зберігаються у Docker volume `mongo_data` і не втрачаються при перезапуску.
+
+Зупинка:
+```bash
+docker-compose down
+```
+
+### Як влаштовано
+
+| Файл | Призначення |
+|------|-------------|
+| `Dockerfile` | Збирає образ додатка на базі `node:lts` |
+| `docker-compose.yml` | Запускає два сервіси: `app` (Express) і `mongo` (MongoDB) |
+| `.dockerignore` | Виключає `node_modules`, `.env`, `.git` з образу |
+
+Сервіс `app` запускається через `nodemon` — зміни у файлах `src/` підхоплюються автоматично без перезапуску контейнера (завдяки volume-монтуванню локальної директорії).
 
 ---
 
