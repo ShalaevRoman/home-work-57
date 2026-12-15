@@ -1,8 +1,16 @@
 import '@testing-library/jest-dom'
+import { connectDb, closeDb } from './src/db.mjs'
 
 process.env.MONGODB_DB_NAME = 'petProject_test'
 
-// Глобальні мок-функції для fetch
+beforeAll(async () => {
+  await connectDb()
+})
+
+afterAll(async () => {
+  await closeDb()
+})
+
 beforeEach(() => {
   console.error = vi.fn()
   console.log = vi.fn()
@@ -11,4 +19,4 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks()
-}) 
+})

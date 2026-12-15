@@ -642,6 +642,11 @@ describe('Express REST API', () => {
       expect(response.status).toBe(400)
     })
 
+    test('GET /data/cursor повинен повертати 400 для невалідного sort direction', async () => {
+      const response = await request(app).get('/data/cursor?sort=name:invalid')
+      expect(response.status).toBe(400)
+    })
+
     test('POST /data не повинен зберігати власний _id з тіла запиту', async () => {
       const response = await request(app)
         .post('/data')

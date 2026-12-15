@@ -102,7 +102,8 @@ router.get('/cursor', async (req, res, next) => {
 
     if (sort) {
       const [field, dir] = sort.split(':')
-      cursor = cursor.sort({ [field]: Number(dir) === -1 ? -1 : 1 })
+      if (dir !== '1' && dir !== '-1') return res.status(400).send('Bad Request')
+      cursor = cursor.sort({ [field]: Number(dir) })
     }
     if (skipNum !== null) cursor = cursor.skip(skipNum)
     if (limitNum !== null) cursor = cursor.limit(limitNum)
@@ -119,7 +120,7 @@ router.get('/cursor', async (req, res, next) => {
     res.end()
   } catch (err) {
     if (res.headersSent) {
-      res.end()
+      res.destroy()
     } else {
       next(err)
     }

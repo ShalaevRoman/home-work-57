@@ -11,3 +11,7 @@ export async function connectDb() {
 export function getDb() {
   return client.db(process.env.MONGODB_DB_NAME)
 }
+
+export async function closeDb() {
+  await client.close()
+}
