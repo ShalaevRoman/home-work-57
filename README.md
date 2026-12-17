@@ -7,10 +7,45 @@ Express сервер з MVC архітектурою, сесійною авто�
 - Node.js + Express.js (ESM)
 - Passport.js + express-session — авторизація через сесію в httpOnly cookie
 - bcryptjs — хешування паролів
-- MongoDB Atlas (mongodb@6) — зберігання даних `/data`
+- Mongoose@8 + MongoDB Atlas — ODM для структурованої роботи з базою даних
 - Pug — шаблони для `/users`
 - EJS — шаблони для `/articles`
-- Vitest + Supertest — 60 тестів
+- Vitest + Supertest — 70 тестів
+
+## Моделі Mongoose
+
+### User (`src/models/users.mjs`)
+
+| Поле | Тип | Валідація | Індекс |
+|------|-----|-----------|--------|
+| `name` | String | required | — |
+| `email` | String | — | unique, sparse |
+| `password` | String | — | — |
+
+Колекція: `users`. `_id` генерується автоматично (ObjectId).
+
+### Article (`src/models/articles.mjs`)
+
+| Поле | Тип | Валідація | Індекс |
+|------|-----|-----------|--------|
+| `title` | String | required | — |
+
+Колекція: `articles`. `_id` генерується автоматично (ObjectId).
+
+---
+
+## Налаштування з'єднання з MongoDB Atlas
+
+Підключення налаштовується через змінну оточення `MONGODB_URI` у файлі `.env`:
+
+```
+MONGODB_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/petProject
+SESSION_SECRET=your_secret
+```
+
+Mongoose підключається через `mongoose.connect(MONGODB_URI)` у файлі `src/db.mjs`. Назву бази можна перевизначити через змінну `MONGODB_DB_NAME` (використовується у тестах для ізоляції).
+
+---
 
 ## Запуск локально
 

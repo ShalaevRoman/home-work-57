@@ -1,5 +1,7 @@
-import { randomUUID } from 'crypto'
+import mongoose from 'mongoose'
 
-export const articles = new Map()
+const articleSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+})
 
-articles.set(randomUUID(), { title: 'First Article' })
+export const Article = mongoose.model('Article', articleSchema)

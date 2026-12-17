@@ -1,41 +1,55 @@
-import { randomUUID } from 'crypto'
-import { articles } from '../models/articles.mjs'
+import { Article } from '../models/articles.mjs'
 
-export const getArticles = (req, res) => {
-  const result = Array.from(articles.entries()).map(([id, data]) => ({ id, ...data }))
-  res.render('articles.ejs', { articles: result })
-}
-
-export const createArticle = (req, res, next) => {
+export const getArticles = async (req, res, next) => {
   try {
-    const { title } = req.body
-    const id = randomUUID()
-    articles.set(id, { title })
-    res.status(201).json({ id, title })
+    const articles = await Article.find()
+    res.render('articles.ejs', { articles })
   } catch (err) {
     next(err)
   }
 }
 
-export const getArticleById = (req, res) => {
-  const article = articles.get(req.params.articleId)
-  if (!article) return res.status(404).send('Not Found')
-  res.render('article.ejs', { article: { id: req.params.articleId, ...article } })
+export const createArticle = async (req, res, next) => {
+  try {
+    const { title } = req.body
+    const article = await Article.create({ title })
+    res.status(201).json({ id: article._id, title: article.title })
+  } catch (err) {
+    next(err)
+  }
 }
 
-export const updateArticle = (req, res) => {
-  const { title } = req.body
-  if (!articles.has(req.params.articleId)) {
-    return res.status(404).send('Not Found')
+export const getArticleById = async (req, res, next) => {
+  try {
+    const article = await Article.findById(req.params.articleId)
+    if (!article) return res.status(404).send('Not Found')
+    res.render('article.ejs', { article })
+  } catch (err) {
+    next(err)
   }
-  articles.set(req.params.articleId, { title })
-  res.json({ id: req.params.articleId, title })
 }
 
-export const deleteArticle = (req, res) => {
-  if (!articles.has(req.params.articleId)) {
-    return res.status(404).send('Not Found')
+export const updateArticle = async (req, res, next) => {
+  try {
+    const { title } = req.body
+    const article = await Article.findByIdAndUpdate(
+      req.params.articleId,
+      { title },
+      { new: true }
+    )
+    if (!article) return res.status(404).send('Not Found')
+    res.json({ id: article._id, title: article.title })
+  } catch (err) {
+    next(err)
   }
-  articles.delete(req.params.articleId)
-  res.status(204).send()
+}
+
+export const deleteArticle = async (req, res, next) => {
+  try {
+    const article = await Article.findByIdAndDelete(req.params.articleId)
+    if (!article) return res.status(404).send('Not Found')
+    res.status(204).send()
+  } catch (err) {
+    next(err)
+  }
 }

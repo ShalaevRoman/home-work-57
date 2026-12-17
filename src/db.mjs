@@ -1,17 +1,16 @@
 import 'dotenv/config'
-import { MongoClient } from 'mongodb'
-
-const client = new MongoClient(process.env.MONGODB_URI)
+import mongoose from 'mongoose'
 
 export async function connectDb() {
-  await client.connect()
-  console.log('Connected to MongoDB Atlas')
+  const options = process.env.MONGODB_DB_NAME ? { dbName: process.env.MONGODB_DB_NAME } : {}
+  await mongoose.connect(process.env.MONGODB_URI, options)
+  console.log('Connected to MongoDB via Mongoose')
 }
 
 export function getDb() {
-  return client.db(process.env.MONGODB_DB_NAME)
+  return mongoose.connection.db
 }
 
 export async function closeDb() {
-  await client.close()
+  await mongoose.connection.close()
 }

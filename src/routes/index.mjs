@@ -26,7 +26,7 @@ router.get('/protected', (req, res) => {
   if (!req.isAuthenticated()) {
     return res.status(401).send('Unauthorized')
   }
-  const { password, ...safeUser } = req.user
+  const { password, ...safeUser } = req.user.toObject()
   res.json({ message: 'Protected data', user: safeUser })
 })
 

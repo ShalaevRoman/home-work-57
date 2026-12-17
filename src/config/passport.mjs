@@ -1,13 +1,12 @@
 import passport from 'passport'
 import { Strategy as LocalStrategy } from 'passport-local'
 import bcrypt from 'bcryptjs'
-
-export const authUsers = new Map()
+import { User } from '../models/users.mjs'
 
 passport.use(
   new LocalStrategy({ usernameField: 'email' }, async (email, password, done) => {
     try {
-      const user = [...authUsers.values()].find((u) => u.email === email)
+      const user = await User.findOne({ email })
       if (!user) return done(null, false, { message: 'Invalid credentials' })
       const isMatch = await bcrypt.compare(password, user.password)
       if (!isMatch) return done(null, false, { message: 'Invalid credentials' })
@@ -19,12 +18,16 @@ passport.use(
 )
 
 passport.serializeUser((user, done) => {
-  done(null, user.id)
+  done(null, user._id)
 })
 
-passport.deserializeUser((id, done) => {
-  const user = authUsers.get(id)
-  done(null, user || false)
+passport.deserializeUser(async (id, done) => {
+  try {
+    const user = await User.findById(id)
+    done(null, user || false)
+  } catch (err) {
+    done(err)
+  }
 })
 
 export default passport

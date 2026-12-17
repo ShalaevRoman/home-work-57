@@ -1,5 +1,13 @@
-import { randomUUID } from 'crypto'
+import mongoose from 'mongoose'
 
-export const users = new Map()
+const userSchema = new mongoose.Schema({
+  name:     { type: String, required: true },
+  email:    { type: String, unique: true, sparse: true },
+  password: { type: String },
+})
 
-users.set(randomUUID(), { name: 'Alice' })
+export const User = mongoose.model('User', userSchema)
+
+export const users = {
+  set: (id, data) => User.create(data),
+}
